@@ -9,7 +9,9 @@ function App() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [profile, setProfile] = useState(null)
+  const [currentPage, setCurrentPage] = useState('login')
   const [refreshToken, setRefreshToken] = useState(null)
+  const [fullName, setFullName] = useState('')
   async function handleLogin() {
     try {
       console.log('Email:', email)
@@ -50,6 +52,37 @@ function App() {
 
       console.log('Ответ FastAPI:', data)
 
+    } catch (error) {
+      console.error('Ошибка подключения:', error)
+    }
+  }
+
+  async function handleRegister() {
+    try {
+      const response = await fetch(
+        'http://127.0.0.1:8000/auth/register',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            name: fullName,
+            email: email,
+            password: password,
+          }),
+        }
+      )
+
+      const data = await response.json()
+
+      if (response.ok) {
+        console.log('Пользователь зарегистрирован:', data)
+        alert('Регистрация прошла успешно!')
+      } else {
+        console.error('Ошибка регистрации:', data)
+        alert('Ошибка регистрации')
+      }
     } catch (error) {
       console.error('Ошибка подключения:', error)
     }
@@ -136,30 +169,84 @@ function App() {
           </button>
         </div>
       ) : (
-        <PlasmicComponent
-          component="Homepage"
-          componentProps={{
-            email: {
-              props: {
-                value: email,
-                onChange: (event) => setEmail(event.target.value),
-              },
-            },
-            password: {
-              props: {
-                value: password,
-                onChange: (value) => setPassword(
-                  typeof value === 'string' ? value : value.target.value
-                ),
-              },
-            },
-            button: {
-              props: {
-                onClick: handleLogin,
-              },
-            },
-          }}
-        />
+        <>
+          {currentPage === 'login' ? (
+            <>
+              <PlasmicComponent
+                component="Login"
+                componentProps={{
+                  email: {
+                    props: {
+                      value: email,
+                      onChange: (event) => setEmail(event.target.value),
+                    },
+                  },
+                  password: {
+                    props: {
+                      value: password,
+                      onChange: (value) => setPassword(
+                        typeof value === 'string' ? value : value.target.value
+                      ),
+                    },
+                  },
+                  button: {
+                    props: {
+                      onClick: handleLogin,
+                    },
+                  },
+                  createAccountButton: {
+                    props: {
+                      onClick: () => setCurrentPage('register'),
+                    },
+                  },
+
+                }}
+              />
+            </>
+          ) : (
+            <>
+              <PlasmicComponent
+                component="Register"
+                componentProps={{
+                  fullName: {
+                    props: {
+                      value: fullName,
+                      onChange: (value) => setFullName(
+                        typeof value === 'string' ? value : value.target.value
+                      ),
+                    },
+                  },
+                  email: {
+                    props: {
+                      value: email,
+                      onChange: (value) => setEmail(
+                        typeof value === 'string' ? value : value.target.value
+                      ),
+                    },
+                  },
+                  password: {
+                    props: {
+                      value: password,
+                      onChange: (value) => setPassword(
+                        typeof value === 'string' ? value : value.target.value
+                      ),
+                    },
+                  },
+                  registerButton: {
+                    props: {
+                      onClick: handleRegister,
+                    },
+                  },
+                  haveaccount: {
+                    props: {
+                      onClick: () => setCurrentPage('login'),
+                    },
+                  },
+                }}
+              />
+            </>
+          )}
+        </>
       )}
     </PlasmicRootProvider>
   )
