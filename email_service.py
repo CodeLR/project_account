@@ -1,26 +1,46 @@
 import os
-import smtplib
-from email.message import EmailMessage
+import json
+import urllib.request
+import urllib.error
 from dotenv import load_dotenv
 
 load_dotenv()
 
-EMAIL_ADDRESS = os.getenv("EMAIL_ADDRESS")
-EMAIL_APP_PASSWORD = os.getenv("EMAIL_APP_PASSWORD")
+RESEND_API_KEY = os.getenv("RESEND_API_KEY")
 
 
 def send_email(to_email: str, subject: str, body: str):
-    message = EmailMessage()
 
-    message["From"] = EMAIL_ADDRESS
-    message["To"] = to_email
-    message["Subject"] = subject
+    if not RESEND_API_KEY:
+        raise ValueError("RESEND_API_KEY не найден")
 
-    message.add_alternative(body, subtype="html")
+    url = "https://api.resend.com/emails"
 
-    with smtplib.SMTP("smtp.gmail.com", 587) as server:
-        server.starttls()
-        server.login(EMAIL_ADDRESS, EMAIL_APP_PASSWORD)
-        server.send_message(message)
+    data = {
+        "from": "MarketPilot <no-reply@send.marketpilot.space>",
+        "to": [to_email],
+        "subject": subject,
+        "html": body
+    }
 
-    print("Письмо успешно отправлено!")
+    headers = {
+        "Authorization": f"Bearer {RESEND_API_KEY}",
+        "Content-Type": "application/json"
+    }
+
+    request = urllib.request.Request(
+        url,
+        data=json.dumps(data).encode("utf-8"),
+        headers=headers,
+        method="POST"
+    )
+
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            result = json.loads(response.read().decode("utf-8"))
+            print("Письмо успешно отправлено!", result)
+
+    except urllib.error.HTTPError as error:
+        error_body = error.read().decode("utf-8")
+        print("Ошибка Resend:", error.code, error_body)
+        raise
