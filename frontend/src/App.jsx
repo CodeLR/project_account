@@ -1,259 +1,126 @@
 import { useState } from 'react'
-import {
-  PlasmicComponent,
-  PlasmicRootProvider,
-} from '@plasmicapp/loader-react'
+import useSWR from 'swr'
+import { PlasmicComponent, PlasmicRootProvider } from '@plasmicapp/loader-react'
 import { PLASMIC } from './plasmic-init'
+import { api, clearTokens, getRefreshToken, setTokens } from './lib/api'
+import Dashboard from './components/Dashboard'
+
+const inputValue = (value) => (typeof value === 'string' ? value : value.target.value)
 
 function App() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [profile, setProfile] = useState(null)
-  const [currentPage, setCurrentPage] = useState('login')
-  const [refreshToken, setRefreshToken] = useState(null)
   const [fullName, setFullName] = useState('')
+  const [currentPage, setCurrentPage] = useState('login')
+  const [notice, setNotice] = useState(null)
+  const [sessionKey, setSessionKey] = useState(() => (getRefreshToken() ? 'me' : null))
+
+  const { data: profile, isLoading, mutate } = useSWR(sessionKey, () => api.me(), {
+    revalidateOnFocus: false,
+    shouldRetryOnError: false,
+    onError: () => {
+      clearTokens()
+      setSessionKey(null)
+    },
+  })
+
   async function handleLogin() {
+    setNotice(null)
     try {
-      console.log('Email:', email)
-      console.log('Password length:', password.length)
-      const response = await fetch('https://marketpilot-api-8whv.onrender.com/auth/login',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            email: email,
-            password: password,
-          }),
-        })
-
-      const data = await response.json()
-      if (response.ok) {
-        const accessToken = data.access_token
-        setRefreshToken(data.refresh_token)
-
-        const profileResponse = await fetch(
-          'https://marketpilot-api-8whv.onrender.com/user/me',
-          {
-            method: 'GET',
-            headers: {
-              'Authorization': `Bearer ${accessToken}`,
-            },
-          }
-        )
-
-        const userProfile = await profileResponse.json()
-
-        setProfile(userProfile)
-
-        console.log('Профиль пользователя:', userProfile)
-      }
-
-      console.log('Ответ FastAPI:', data)
-
+      setTokens(await api.login(email, password))
+      const me = await api.me()
+      setSessionKey('me')
+      mutate(me, { revalidate: false })
+      setPassword('')
     } catch (error) {
-      console.error('Ошибка подключения:', error)
+      const message =
+        error.status === 403
+          ? 'Подтвердите email — ссылка отправлена на вашу почту'
+          : error.status === 401
+            ? 'Неверный email или пароль'
+            : 'Не удалось подключиться к серверу'
+      setNotice({ type: 'error', message })
     }
   }
 
   async function handleRegister() {
+    setNotice(null)
     try {
-      const response = await fetch(
-        'https://marketpilot-api-8whv.onrender.com/auth/register',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            name: fullName,
-            email: email,
-            password: password,
-          }),
-        }
-      )
-
-      const data = await response.json()
-
-      if (response.ok) {
-        console.log('Пользователь зарегистрирован:', data)
-        setCurrentPage('login')
-        setPassword('')
-
-        alert('Регистрация прошла успешно!')
-      } else {
-        console.error('Ошибка регистрации:', data)
-        alert('Ошибка регистрации')
-      }
+      await api.register(fullName, email, password)
+      setCurrentPage('login')
+      setPassword('')
+      setNotice({ type: 'ok', message: 'Регистрация прошла успешно! Подтвердите email и войдите.' })
     } catch (error) {
-      console.error('Ошибка подключения:', error)
+      setNotice({
+        type: 'error',
+        message: error.status === 409 ? 'Этот email уже зарегистрирован' : `Ошибка регистрации: ${error.message}`,
+      })
     }
   }
-  async function handleLogout() {
-    try {
-      const response = await fetch(
-        'https://marketpilot-api-8whv.onrender.com/auth/logout',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            refresh_token: refreshToken,
-          }),
-        }
-      )
 
-      if (response.ok) {
-        setProfile(null)
-        setRefreshToken(null)
-        setPassword('')
-        setEmail('')
-        console.log('Вы успешно вышли из аккаунта')
-      } else {
-        console.error('Не удалось выйти из аккаунта')
-      }
-    } catch (error) {
-      console.error('Ошибка при выходе:', error)
+  async function handleLogout() {
+    const refreshToken = getRefreshToken()
+    try {
+      if (refreshToken) await api.logout(refreshToken)
+    } catch {
+      // Session may already be revoked server-side; clear locally regardless
     }
+    clearTokens()
+    setSessionKey(null)
+    setEmail('')
+  }
+
+  if (sessionKey && isLoading) {
+    return (
+      <div className="app-dark grid min-h-screen place-items-center bg-bg text-muted font-sans">
+        <div className="flex items-center gap-3 text-sm">
+          <span className="h-4 w-4 animate-spin rounded-full border-2 border-brand border-t-transparent" />
+          Загружаем ваш кабинет…
+        </div>
+      </div>
+    )
+  }
+
+  if (sessionKey && profile) {
+    return <Dashboard profile={profile} onLogout={handleLogout} />
   }
 
   return (
     <PlasmicRootProvider loader={PLASMIC}>
-      {profile ? (
-        <div style={{
-          maxWidth: '600px',
-          margin: '50px auto',
-          fontFamily: 'Arial',
-          padding: '20px'
-        }}>
-          <h1>Привет, {profile.name}! 👋</h1>
-
-          <h2>Информация о пользователе</h2>
-
-          <table style={{
-            width: '100%',
-            borderCollapse: 'collapse'
-          }}>
-            <tbody>
-              <tr>
-                <th style={{ textAlign: 'left', padding: '10px', border: '1px solid #ccc' }}>ID</th>
-                <td style={{ padding: '10px', border: '1px solid #ccc' }}>{profile.id}</td>
-              </tr>
-              <tr>
-                <th style={{ textAlign: 'left', padding: '10px', border: '1px solid #ccc' }}>Имя</th>
-                <td style={{ padding: '10px', border: '1px solid #ccc' }}>{profile.name}</td>
-              </tr>
-              <tr>
-                <th style={{ textAlign: 'left', padding: '10px', border: '1px solid #ccc' }}>Email</th>
-                <td style={{ padding: '10px', border: '1px solid #ccc' }}>{profile.email}</td>
-              </tr>
-              <tr>
-                <th style={{ textAlign: 'left', padding: '10px', border: '1px solid #ccc' }}>Роль</th>
-                <td style={{ padding: '10px', border: '1px solid #ccc' }}>{profile.role}</td>
-              </tr>
-            </tbody>
-          </table>
-          <button
-            onClick={handleLogout}
-            style={{
-              marginTop: '20px',
-              padding: '10px 24px',
-              backgroundColor: '#dc3545',
-              color: 'white',
-              border: 'none',
-              borderRadius: '6px',
-              cursor: 'pointer',
-              fontSize: '16px'
-            }}
-          >
-            Выйти
-          </button>
+      {notice && (
+        <div
+          role={notice.type === 'error' ? 'alert' : 'status'}
+          className={`fixed left-1/2 top-4 z-50 -translate-x-1/2 rounded-xl px-4 py-3 text-sm font-medium shadow-lg font-sans ${
+            notice.type === 'error' ? 'bg-danger text-white' : 'bg-ok text-bg'
+          }`}
+        >
+          {notice.message}
         </div>
+      )}
+      {currentPage === 'login' ? (
+        <PlasmicComponent
+          component="Login"
+          componentProps={{
+            email: { props: { value: email, onChange: (v) => setEmail(inputValue(v)) } },
+            password: { props: { value: password, onChange: (v) => setPassword(inputValue(v)) } },
+            button: { props: { onClick: handleLogin } },
+            createAccountButton: { props: { onClick: () => setCurrentPage('register') } },
+          }}
+        />
       ) : (
-        <>
-          {currentPage === 'login' ? (
-            <>
-              <PlasmicComponent
-                component="Login"
-                componentProps={{
-                  email: {
-                    props: {
-                      value: email,
-                      onChange: (event) => setEmail(event.target.value),
-                    },
-                  },
-                  password: {
-                    props: {
-                      value: password,
-                      onChange: (value) => setPassword(
-                        typeof value === 'string' ? value : value.target.value
-                      ),
-                    },
-                  },
-                  button: {
-                    props: {
-                      onClick: handleLogin,
-                    },
-                  },
-                  createAccountButton: {
-                    props: {
-                      onClick: () => setCurrentPage('register'),
-                    },
-                  },
-
-                }}
-              />
-            </>
-          ) : (
-            <>
-              <PlasmicComponent
-                component="Register"
-                componentProps={{
-                  fullName: {
-                    props: {
-                      value: fullName,
-                      onChange: (value) => setFullName(
-                        typeof value === 'string' ? value : value.target.value
-                      ),
-                    },
-                  },
-                  email: {
-                    props: {
-                      value: email,
-                      onChange: (value) => setEmail(
-                        typeof value === 'string' ? value : value.target.value
-                      ),
-                    },
-                  },
-                  password: {
-                    props: {
-                      value: password,
-                      onChange: (value) => setPassword(
-                        typeof value === 'string' ? value : value.target.value
-                      ),
-                    },
-                  },
-                  registerbutton: {
-                    props: {
-                      onClick: handleRegister,
-                    },
-                  },
-                  haveaccount: {
-                    props: {
-                      onClick: () => setCurrentPage('login'),
-                    },
-                  },
-                }}
-              />
-            </>
-          )}
-        </>
+        <PlasmicComponent
+          component="Register"
+          componentProps={{
+            fullName: { props: { value: fullName, onChange: (v) => setFullName(inputValue(v)) } },
+            email: { props: { value: email, onChange: (v) => setEmail(inputValue(v)) } },
+            password: { props: { value: password, onChange: (v) => setPassword(inputValue(v)) } },
+            registerbutton: { props: { onClick: handleRegister } },
+            haveaccount: { props: { onClick: () => setCurrentPage('login') } },
+          }}
+        />
       )}
     </PlasmicRootProvider>
   )
-
 }
 
 export default App
