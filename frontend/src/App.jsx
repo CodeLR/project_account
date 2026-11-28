@@ -16,7 +16,7 @@ function App() {
     try {
       console.log('Email:', email)
       console.log('Password length:', password.length)
-      const response = await fetch('http://127.0.0.1:8000/auth/login',
+      const response = await fetch('https://marketpilot-api-8whv.onrender.com/auth/login',
         {
           method: 'POST',
           headers: {
@@ -34,7 +34,7 @@ function App() {
         setRefreshToken(data.refresh_token)
 
         const profileResponse = await fetch(
-          'http://127.0.0.1:8000/user/me',
+          'https://marketpilot-api-8whv.onrender.com/user/me',
           {
             method: 'GET',
             headers: {
@@ -60,7 +60,7 @@ function App() {
   async function handleRegister() {
     try {
       const response = await fetch(
-        'http://127.0.0.1:8000/auth/register',
+        'https://marketpilot-api-8whv.onrender.com/auth/register',
         {
           method: 'POST',
           headers: {
@@ -93,7 +93,7 @@ function App() {
   async function handleLogout() {
     try {
       const response = await fetch(
-        'http://127.0.0.1:8000/auth/logout',
+        'https://marketpilot-api-8whv.onrender.com/auth/logout',
         {
           method: 'POST',
           headers: {
