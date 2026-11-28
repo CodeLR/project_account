@@ -13,6 +13,10 @@ import hashlib
 from models.refresh_session import RefreshSession
 
 
+from email_service import send_email
+from email_templates import verification_email
+
+
 router=APIRouter(prefix="/auth",tags=["auth"])
 
 
@@ -31,6 +35,16 @@ async def register(user:UserCreate,
     db.add(new_user)
     db.commit()
     db.refresh(new_user)
+
+    verification_token, expire = create_token(new_user.id,"email_verification")
+
+    verification_url = (f"http://127.0.0.1:8000/auth/verify-email"f"?token={verification_token}")
+    html = verification_email(name=new_user.name,verification_url=verification_url)
+    
+
+    # Отправляем письмо
+    send_email(to_email=new_user.email,subject="Подтвердите свою электронную почту",body=html)
+
     return new_user
 
 
@@ -43,6 +57,10 @@ async def login(user:UserLogin,
 
     if not pwd_context.verify(user.password,db_user.password_hash):
         raise HTTPException(status_code=401,detail="Invalid credentials")
+
+    if not db_user.is_verified:
+        raise HTTPException(status_code=403,detail="Please verify your email before logging in"
+    )
 
     token, access_expire = create_token(db_user.id, "access")
     refresh_token, refresh_expire = create_token(db_user.id, "refresh")
@@ -127,3 +145,48 @@ async def logout(request: RefreshRequest, db: Session = Depends(get_db)):
     session.revoked=True
     db.commit() 
     return {"message": "Logged out successfully"}       
+
+@router.get("/verify-email")
+async def verify_email(token: str,db: Session = Depends(get_db)):
+    try:
+        payload = jwt.decode(
+            token,
+            MY_CODE,
+            algorithms=[MY_ALGORITHM]
+        )
+
+        if payload.get("type") != "email_verification":
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid token type"
+            )
+
+        user_id = int(payload["sub"])
+
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(
+            status_code=400,
+            detail="Verification link expired"
+        )
+
+    except (jwt.InvalidTokenError, KeyError, ValueError):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid verification token"
+        )
+
+    user = db.query(User).filter(User.id == user_id).first()
+
+    if not user:
+        raise HTTPException(
+            status_code=404,
+            detail="User not found"
+        )
+
+    if user.is_verified:
+        return {"message": "Email already verified"}
+
+    user.is_verified = True
+    db.commit()
+
+    return {"message": "Email successfully verified"}

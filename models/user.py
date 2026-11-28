@@ -9,10 +9,12 @@ from datetime import timezone
 
 class User(Base):
     __tablename__ = "Users"
-    id:Mapped[int]=mapped_column(primary_key=True)
+    __table_args__ = {"schema": "public"}
+    id: Mapped[int] = mapped_column(primary_key=True,autoincrement=True)
     password_hash:Mapped[str]=mapped_column(String(255),nullable=False)
     name:Mapped[str]=mapped_column(String(30),nullable=False)
     role:Mapped[str]=mapped_column(String(10),nullable=False)
     email:Mapped[str]=mapped_column(String(40),unique=True,nullable=False)
-    created_at:Mapped[datetime.datetime]=mapped_column(nullable=False,default=datetime.datetime.now(timezone.utc))
-
+    is_verified: Mapped[bool] = mapped_column(default=False, nullable=False)
+    created_at: Mapped[datetime.datetime] = mapped_column(nullable=False,default=lambda: datetime.datetime.now(timezone.utc))
+    

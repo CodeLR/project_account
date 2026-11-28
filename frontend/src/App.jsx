@@ -78,6 +78,9 @@ function App() {
 
       if (response.ok) {
         console.log('Пользователь зарегистрирован:', data)
+        setCurrentPage('login')
+        setPassword('')
+
         alert('Регистрация прошла успешно!')
       } else {
         console.error('Ошибка регистрации:', data)
@@ -232,7 +235,7 @@ function App() {
                       ),
                     },
                   },
-                  registerButton: {
+                  registerbutton: {
                     props: {
                       onClick: handleRegister,
                     },

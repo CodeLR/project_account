@@ -1,5 +1,6 @@
 from fastapi import FastAPI,Depends,HTTPException,Request
 from fastapi.responses import JSONResponse
+from sqlalchemy import and_
 import sqlalchemy
 import logging
 from sqlalchemy import create_engine
@@ -20,6 +21,8 @@ from security import pwd_context
 from routers.auth import router as auth_router 
 from routers.users import users_router
 from fastapi.middleware.cors import CORSMiddleware
+from routers.companies import router as companies_router
+
 
 app=FastAPI()
 
@@ -36,6 +39,7 @@ logger=logging.getLogger(__name__)
 
 app.include_router(auth_router)
 app.include_router(users_router)
+app.include_router(companies_router)
 
 @app.exception_handler(Exception)
 async def exc_handler(request:Request,exc:Exception):
@@ -47,6 +51,7 @@ Base.metadata.create_all(engine)
 
 print(Base.metadata.tables.keys())
 print("DATABASE:", engine.url)
+print(Base.metadata.tables.keys())
 #---------------------------------------#
 
 
