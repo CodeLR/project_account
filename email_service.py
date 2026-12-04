@@ -26,7 +26,7 @@ def send_email(to_email: str, subject: str, body: str):
     headers = {
         "Authorization": f"Bearer {RESEND_API_KEY}",
         "Content-Type": "application/json",
-        "Accept": "application/json",
+        "Accept"    : "application/json",
         "User-Agent": "MarketPilot/1.0"
     }
 

@@ -83,10 +83,10 @@ export const api = {
   me: () => request('/user/me', { auth: true }),
 
   listCompanies: (country) =>
-    request(`/companies/${country ? `?country=${encodeURIComponent(country)}` : ''}`),
-  createCompany: (data) => request('/companies/', { method: 'POST', body: data }),
-  updateCompany: (id, data) => request(`/companies/${id}`, { method: 'PUT', body: data }),
-  deleteCompany: (id) => request(`/companies/${id}`, { method: 'DELETE' }),
+    request(`/companies/${country ? `?country=${encodeURIComponent(country)}` : ''}`, { auth: true }),
+  createCompany: (data) => request('/companies/', { method: 'POST', body: data, auth: true }),
+  updateCompany: (id, data) => request(`/companies/${id}`, { method: 'PUT', body: data, auth: true }),
+  deleteCompany: (id) => request(`/companies/${id}`, { method: 'DELETE', auth: true }),
 
   runAgent: (filters) => request('/agent/search', { method: 'POST', body: filters, auth: true }),
 }

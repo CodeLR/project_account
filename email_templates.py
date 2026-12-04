@@ -18,7 +18,7 @@ def verification_email(name: str, verification_url: str):
                    style="display: inline-block; padding: 12px 25px;
                    background: #1f4e79; color: white;
                    text-decoration: none; border-radius: 5px;">
-                    пше Подтвердить email
+                    Подтвердить email
                 </a>
 
                 <p>Ссылка действительна 30 минут.</p>

@@ -1,6 +1,7 @@
 from pydantic import BaseModel
 from pydantic import BaseModel, ConfigDict,HttpUrl,Field,field_validator
 import datetime
+from dependencies import get_current_user
 
 
 class CompanyCreate(BaseModel):

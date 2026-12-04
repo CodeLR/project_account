@@ -1,11 +1,13 @@
 import { useState } from 'react'
-import { LogOut, SlidersHorizontal, Sparkles, Users } from 'lucide-react'
+import { LogOut, SlidersHorizontal, Sparkles, Users, UserPlus } from 'lucide-react'
 import ClientsPage from '../pages/ClientsPage'
+import AddClientPage from '../pages/AddClientPage'
 import AgentFiltersPage from '../pages/AgentFiltersPage'
 
 const NAV = [
   { id: 'clients', label: 'Клиенты', icon: Users },
   { id: 'agent', label: 'Фильтры агента', icon: SlidersHorizontal },
+  { id: 'add-client', label: 'Добавить клиента', icon: UserPlus },
 ]
 
 const initials = (name = '') =>
@@ -43,9 +45,8 @@ export default function Dashboard({ profile, onLogout }) {
                 type="button"
                 onClick={() => setPage(id)}
                 aria-current={active ? 'page' : undefined}
-                className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-left transition ${
-                  active ? 'bg-brand/15 font-medium text-ink' : 'text-muted hover:bg-panel2 hover:text-ink'
-                }`}
+                className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-left transition ${active ? 'bg-brand/15 font-medium text-ink' : 'text-muted hover:bg-panel2 hover:text-ink'
+                  }`}
               >
                 {active && <span className="absolute bottom-2 left-0 top-2 w-0.5 rounded-full bg-brand" />}
                 <Icon className={`h-4 w-4 ${active ? 'text-brand' : ''}`} aria-hidden="true" />
@@ -117,8 +118,10 @@ export default function Dashboard({ profile, onLogout }) {
         <main className="flex-1 p-4 md:p-6">
           {page === 'clients' ? (
             <ClientsPage profile={profile} country={country} onCountryChange={setCountry} />
-          ) : (
+          ) : page === 'agent' ? (
             <AgentFiltersPage onOpenClients={openClients} />
+          ) : (
+            <AddClientPage />
           )}
         </main>
       </div>
