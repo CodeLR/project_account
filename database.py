@@ -28,10 +28,6 @@ class Base(DeclarativeBase):
     pass
 
 
-# Import models so SQLAlchemy knows about them
-from models.refresh_session import RefreshSession
-from models.user import User
-from models.company import Company
 
 
 
