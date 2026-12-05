@@ -88,5 +88,5 @@ export const api = {
   updateCompany: (id, data) => request(`/companies/${id}`, { method: 'PUT', body: data, auth: true }),
   deleteCompany: (id) => request(`/companies/${id}`, { method: 'DELETE', auth: true }),
 
-  runAgent: (filters) => request('/agent/search', { method: 'POST', body: filters, auth: true }),
+  runAgent: (filters) => request('/clay/companies', { method: 'POST', body: filters, auth: true }),
 }

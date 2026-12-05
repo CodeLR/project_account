@@ -22,6 +22,7 @@ from routers.auth import router as auth_router
 from routers.users import users_router
 from fastapi.middleware.cors import CORSMiddleware
 from routers.companies import router as companies_router
+from routers import clay
 
 
 app=FastAPI()
@@ -44,6 +45,7 @@ logger=logging.getLogger(__name__)
 app.include_router(auth_router)
 app.include_router(users_router)
 app.include_router(companies_router)
+app.include_router(clay.router)
 
 @app.exception_handler(Exception)
 async def exc_handler(request:Request,exc:Exception):

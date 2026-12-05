@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { Building2, CalendarDays, ExternalLink, Globe2, MessageSquare } from 'lucide-react'
+import { api } from '../lib/api'
+import { useSWRConfig } from 'swr'
 import CommentsTab from './CommentsTab'
 import MeetingsTab from './MeetingsTab'
 
@@ -8,6 +10,9 @@ const formatDate = (iso) =>
 
 export default function ClientDetails({ company, author, comments, meetings, ...handlers }) {
   const [tab, setTab] = useState('comments')
+  const [isEditing, setIsEditing] = useState(false)
+  const [editData, setEditData] = useState({})
+  const { mutate } = useSWRConfig()
 
   if (!company) {
     return (
@@ -15,6 +20,35 @@ export default function ClientDetails({ company, author, comments, meetings, ...
         Выберите клиента из списка, чтобы увидеть его данные
       </section>
     )
+  }
+
+
+  const handleEdit = () => {
+    setEditData({
+      name: company.name,
+      country: company.country,
+      website: company.website || '',
+      industry: company.industry || '',
+      description: company.description || '',
+    })
+    setIsEditing(true)
+  }
+  const handleSave = async () => {
+    try {
+      await api.updateCompany(company.id, {
+        ...editData,
+        website: editData.website.trim() || null,
+      })
+
+      await mutate(
+        (key) => Array.isArray(key) && key[0] === 'companies'
+      )
+
+      setIsEditing(false)
+      alert('Компания успешно обновлена!')
+    } catch (error) {
+      alert(error.message)
+    }
   }
 
   const tabs = [
@@ -31,41 +65,117 @@ export default function ClientDetails({ company, author, comments, meetings, ...
             {company.name[0]?.toUpperCase()}
           </div>
           <div className="min-w-0 flex-1">
-            <h2 id="client-title" className="text-xl font-semibold tracking-tight text-balance">
-              {company.name}
-            </h2>
+            {isEditing ? (
+              <input
+                type="text"
+                value={editData.name}
+                onChange={(e) => setEditData({ ...editData, name: e.target.value })}
+                className="w-full rounded-lg border border-line bg-bg px-3 py-2 text-lg font-semibold"
+              />
+            ) : (
+              <h2 id="client-title" className="text-xl font-semibold tracking-tight text-balance">
+                {company.name}
+              </h2>
+            )}
             <div className="mt-2 flex flex-wrap gap-2 text-xs">
-              <span className="flex items-center gap-1 rounded-full bg-ok/15 px-2.5 py-1 text-ok">
-                <Globe2 className="h-3 w-3" aria-hidden="true" />
-                {company.country}
-              </span>
-              {company.industry && (
-                <span className="flex items-center gap-1 rounded-full bg-brand/15 px-2.5 py-1 text-brand">
-                  <Building2 className="h-3 w-3" aria-hidden="true" />
-                  {company.industry}
+              {isEditing ? (
+                <input
+                  type="text"
+                  value={editData.country}
+                  onChange={(e) => setEditData({ ...editData, country: e.target.value })}
+                  className="rounded-lg border border-line bg-bg px-3 py-2 text-sm"
+                  placeholder="Страна"
+                />
+              ) : (
+                <span className="flex items-center gap-1 rounded-full bg-ok/15 px-2.5 py-1 text-ok">
+                  <Globe2 className="h-3 w-3" aria-hidden="true" />
+                  {company.country}
                 </span>
+              )}
+              {isEditing ? (
+                <input
+                  type="text"
+                  value={editData.industry}
+                  onChange={(e) => setEditData({ ...editData, industry: e.target.value })}
+                  className="rounded-lg border border-line bg-bg px-3 py-2 text-sm"
+                  placeholder="Отрасль"
+                />
+              ) : (
+                company.industry && (
+                  <span className="flex items-center gap-1 rounded-full bg-brand/15 px-2.5 py-1 text-brand">
+                    <Building2 className="h-3 w-3" aria-hidden="true" />
+                    {company.industry}
+                  </span>
+                )
               )}
               <span className="rounded-full bg-panel2 px-2.5 py-1 text-muted">
                 Добавлен {formatDate(company.created_at)}
               </span>
             </div>
           </div>
-          {company.website && (
-            <a
-              href={company.website}
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-muted hover:border-brand/50 hover:text-ink"
+          {isEditing ? (
+            <input
+              type="url"
+              value={editData.website}
+              onChange={(e) => setEditData({ ...editData, website: e.target.value })}
+              placeholder="https://example.com"
+              className="w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm"
+            />
+          ) : (
+            company.website && (
+              <a
+                href={company.website}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-muted hover:border-brand/50 hover:text-ink"
+              >
+                Сайт
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            )
+          )}
+          {isEditing ? (
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={handleSave}
+                className="rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-bg"
+              >
+                Сохранить
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsEditing(false)}
+                className="rounded-lg border border-line px-3 py-2 text-sm"
+              >
+                Отмена
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={handleEdit}
+              className="rounded-lg border border-line px-3 py-2 text-sm hover:border-brand"
             >
-              Сайт
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-            </a>
+              Редактировать
+            </button>
           )}
         </div>
 
-        <p className="relative mt-4 text-sm leading-relaxed text-muted text-pretty">
-          {company.description || 'Описание компании пока не добавлено.'}
-        </p>
+        {isEditing ? (
+          <textarea
+            rows={4}
+            value={editData.description}
+            onChange={(e) => setEditData({ ...editData, description: e.target.value })}
+            placeholder="Описание компании"
+            className="relative mt-4 w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm"
+          />
+        ) : (
+          <p className="relative mt-4 text-sm leading-relaxed text-muted text-pretty">
+            {company.description || 'Описание компании пока не добавлено.'}
+          </p>
+        )}
       </div>
 
       <div className="flex gap-1 border-b border-line px-3" role="tablist" aria-label="Работа с клиентом">
@@ -76,9 +186,8 @@ export default function ClientDetails({ company, author, comments, meetings, ...
             role="tab"
             aria-selected={tab === id}
             onClick={() => setTab(id)}
-            className={`-mb-px flex items-center gap-2 border-b-2 px-3 py-3 text-sm transition ${
-              tab === id ? 'border-brand text-ink' : 'border-transparent text-muted hover:text-ink'
-            }`}
+            className={`-mb-px flex items-center gap-2 border-b-2 px-3 py-3 text-sm transition ${tab === id ? 'border-brand text-ink' : 'border-transparent text-muted hover:text-ink'
+              }`}
           >
             <Icon className="h-4 w-4" aria-hidden="true" />
             {label}
