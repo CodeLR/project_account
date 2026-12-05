@@ -40,8 +40,8 @@ const EMPTY = {
   city: '',
   industries: [],
   description: '',
-  company_sizes: [filters.companySize],
-  limit: filters.limit,
+  companySize: '51-200',
+  limit: 10,
 }
 
 export default function AgentFiltersPage({ onOpenClients }) {
@@ -133,8 +133,8 @@ export default function AgentFiltersPage({ onOpenClients }) {
         industries: filters.industries.length
           ? filters.industries
           : ['Construction'],
-        company_sizes: ['51-200'],
-        limit: 10,
+        company_sizes: [filters.companySize],
+        limit: filters.limit,
       })
 
       await mutate(
@@ -235,6 +235,7 @@ export default function AgentFiltersPage({ onOpenClients }) {
               className="field"
             />
           </label>
+
           <label className="flex flex-col gap-2 text-sm font-medium">
             Размер компании
             <select
@@ -316,10 +317,11 @@ export default function AgentFiltersPage({ onOpenClients }) {
                   key={industry}
                   type="button"
                   onClick={() => addIndustry(industry)}
-                  className={`rounded-full border px-3 py-2 text-xs ${filters.industries.includes(industry)
+                  className={`rounded-full border px-3 py-2 text-xs ${
+                    filters.industries.includes(industry)
                       ? 'border-brand bg-brand/15 text-brand'
                       : 'border-line text-muted hover:border-brand/50'
-                    }`}
+                  }`}
                 >
                   {filters.industries.includes(industry) ? '✓ ' : '+ '}
                   {industry}
@@ -377,7 +379,7 @@ export default function AgentFiltersPage({ onOpenClients }) {
 
             <button
               type="button"
-              onClick={() => setFilters(EMPTY)}
+              onClick={() => setFilters({ ...EMPTY, industries: [] })}
               className="px-2 py-3 text-sm text-muted hover:text-ink"
             >
               Сбросить
