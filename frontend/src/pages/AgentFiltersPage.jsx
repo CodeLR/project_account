@@ -236,6 +236,7 @@ export default function AgentFiltersPage({ onOpenClients }) {
             />
           </label>
 
+
           <label className="flex flex-col gap-2 text-sm font-medium">
             Размер компании
             <select
@@ -245,15 +246,18 @@ export default function AgentFiltersPage({ onOpenClients }) {
               }
               className="field"
             >
-              <option value="1-10">1–10 сотрудников</option>
+              <option value="1">1 сотрудник</option>
+              <option value="2-10">2–10 сотрудников</option>
               <option value="11-50">11–50 сотрудников</option>
               <option value="51-200">51–200 сотрудников</option>
               <option value="201-500">201–500 сотрудников</option>
-              <option value="501-1000">501–1000 сотрудников</option>
-              <option value="1001-5000">1001–5000 сотрудников</option>
-              <option value="5001+">5000+ сотрудников</option>
+              <option value="501-1,000">501–1 000 сотрудников</option>
+              <option value="1,001-5,000">1 001–5 000 сотрудников</option>
+              <option value="5,001-10,000">5 001–10 000 сотрудников</option>
+              <option value="10,001+">10 001+ сотрудников</option>
             </select>
           </label>
+
 
           <label className="flex flex-col gap-2 text-sm font-medium">
             Количество компаний
@@ -317,11 +321,10 @@ export default function AgentFiltersPage({ onOpenClients }) {
                   key={industry}
                   type="button"
                   onClick={() => addIndustry(industry)}
-                  className={`rounded-full border px-3 py-2 text-xs ${
-                    filters.industries.includes(industry)
+                  className={`rounded-full border px-3 py-2 text-xs ${filters.industries.includes(industry)
                       ? 'border-brand bg-brand/15 text-brand'
                       : 'border-line text-muted hover:border-brand/50'
-                  }`}
+                    }`}
                 >
                   {filters.industries.includes(industry) ? '✓ ' : '+ '}
                   {industry}
