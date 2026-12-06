@@ -251,7 +251,11 @@ def search_companies(country="Russia",industries=None,company_sizes=None,limit=1
         timeout=30
     )
 
-    create_response.raise_for_status()
+    if not create_response.ok:
+        raise RuntimeError(
+        f"Clay search creation failed ({create_response.status_code}): "
+        f"{create_response.text}"
+    )
 
     search_id = create_response.json()["search_id"]
 
@@ -263,7 +267,11 @@ def search_companies(country="Russia",industries=None,company_sizes=None,limit=1
         timeout=30
     )
 
-    run_response.raise_for_status()
+    if not run_response.ok:
+        raise RuntimeError(
+        f"Clay search run failed ({run_response.status_code}): "
+        f"{run_response.text}"
+    )
     print("CLAY QUERY:", query)
     print("CLAY SEARCH ID:", search_id)
 
