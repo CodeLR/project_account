@@ -205,7 +205,15 @@ def explain_purchase_potential(name, description, industry=None):
 
     return "Не найдены явные признаки закупки стали"
 
-
+INDUSTRY_MAPPING = {
+    "Металлургия": "Iron and Steel Manufacturing",
+    "Строительство": "Construction",
+    "Машиностроение": "Machinery Manufacturing",
+    "Логистика": "Transportation, Logistics, Supply Chain and Storage",
+    "Энергетика": "Utilities",
+    "Ритейл": "Retail",
+    "IT": "IT Services and IT Consulting",
+}
 
 def search_companies(country="Russia",industries=None,company_sizes=None,limit=10):
     if not CLAY_API_KEY:
@@ -219,9 +227,20 @@ def search_companies(country="Russia",industries=None,company_sizes=None,limit=1
     if industries is None:
         industries = ["Construction"]
 
+    unknown_industries = [
+    industry for industry in industries
+    if industry not in INDUSTRY_MAPPING]
+
+    if unknown_industries:
+        raise ValueError(
+        f"Нет перевода для отраслей: {unknown_industries}")
+
+    mapped_industries = [
+        INDUSTRY_MAPPING[industry]
+    for industry in industries]
+
     industries_query = ", ".join(
-        f'"{industry}"' for industry in industries
-    )
+        f'"{industry}"' for industry in mapped_industries)
 
     size_filter = ""
 
