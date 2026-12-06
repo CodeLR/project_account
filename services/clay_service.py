@@ -213,6 +213,14 @@ INDUSTRY_MAPPING = {
     "Энергетика": "Utilities",
     "Ритейл": "Retail",
     "IT": "IT Services and IT Consulting",
+
+    "Iron and Steel Manufacturing": "Iron and Steel Manufacturing",
+    "Construction": "Construction",
+    "Machinery Manufacturing": "Machinery Manufacturing",
+    "Transportation, Logistics, Supply Chain and Storage": "Transportation, Logistics, Supply Chain and Storage",
+    "Utilities": "Utilities",
+    "Retail": "Retail",
+    "IT Services and IT Consulting": "IT Services and IT Consulting",
 }
 
 def search_companies(country="Russia",industries=None,company_sizes=None,limit=10):
