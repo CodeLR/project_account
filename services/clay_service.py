@@ -235,21 +235,6 @@ def search_companies(country="Russia",industries=None,company_sizes=None,limit=1
     if industries is None:
         industries = ["Construction"]
 
-    unknown_industries = [
-    industry for industry in industries
-    if industry not in INDUSTRY_MAPPING]
-
-    if unknown_industries:
-        raise ValueError(
-        f"Нет перевода для отраслей: {unknown_industries}")
-
-    mapped_industries = [
-        INDUSTRY_MAPPING[industry]
-    for industry in industries]
-
-    industries_query = ", ".join(
-        f'"{industry}"' for industry in mapped_industries)
-
     size_filter = ""
 
     if company_sizes:
@@ -259,16 +244,12 @@ def search_companies(country="Russia",industries=None,company_sizes=None,limit=1
         size_filter = f"\n        and company_size in ({sizes_query})"
 
     query = f"""
-        select from companies
+    select from companies
     where
         locations.any(
             is_headquarters = true
             and country_name = "{country}"
-        )
-        and industry in (
-            {industries_query}
-        ){size_filter}
-"""
+        ){size_filter}"""
 
     # Создаём новый поиск
     create_response = requests.post(
