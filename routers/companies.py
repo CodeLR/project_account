@@ -1,107 +1,233 @@
-from fastapi import APIRouter,Depends,HTTPException
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import SQLAlchemyError
+
 from database import get_db
 from dependencies import get_current_user
 from models.user import User
 from models.company import Company
-from schemes.company import CompanyCreate,CompanyResponse,CompanyUpdate
-from sqlalchemy import and_
-from sqlalchemy.exc import SQLAlchemyError
-
-
-
-router = APIRouter(
-    prefix="/companies",
-    tags=["Companies"]
+from schemes.company import (
+    CompanyCreate,
+    CompanyResponse,
+    CompanyUpdate,
 )
+
+router = APIRouter(prefix="/companies", tags=["Companies"])
+
+
+def check_company_duplicate(
+    db: Session,
+    user_id: int,
+    name: str,
+    country: str,
+    website: str | None = None,
+    exclude_id: int | None = None,
+):
+    query = db.query(Company).filter(
+        Company.user_id == user_id,
+        Company.name.ilike(name),
+        Company.country.ilike(country),
+    )
+
+    if exclude_id is not None:
+        query = query.filter(Company.id != exclude_id)
+
+    if query.first():
+        raise HTTPException(
+            status_code=409,
+            detail="Компания с таким названием и страной уже существует",
+        )
+
+    if website:
+        website_query = db.query(Company).filter(
+            Company.user_id == user_id,
+            Company.website == website,
+        )
+
+        if exclude_id is not None:
+            website_query = website_query.filter(
+                Company.id != exclude_id
+            )
+
+        if website_query.first():
+            raise HTTPException(
+                status_code=409,
+                detail="Этот сайт уже принадлежит другой компании",
+            )
 
 
 @router.post("/", response_model=CompanyResponse, status_code=201)
-def create_company(company_data: CompanyCreate,db: Session = Depends(get_db),current_user: User = Depends(get_current_user)):
-    company_data_dict = company_data.model_dump()
+def create_company(
+    company_data: CompanyCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    data = company_data.model_dump()
 
-    if company_data_dict.get("website") is not None:
-        company_data_dict["website"] = str(company_data_dict["website"])
+    if data.get("website") is not None:
+        data["website"] = str(data["website"])
 
-    company = Company(**company_data_dict, user_id=current_user.id)
+    check_company_duplicate(
+        db=db,
+        user_id=current_user.id,
+        name=data["name"],
+        country=data["country"],
+        website=data.get("website"),
+    )
 
-    # Проверяем совпадение названия и страны
-    existing_company = db.query(Company).filter(Company.name == company_data.name,Company.country == company_data.country,Company.user_id == current_user.id).first()
+    company = Company(
+        **data,
+        user_id=current_user.id,
+    )
 
-    if existing_company:
-        raise HTTPException(status_code=409,detail="The company(name,country) is already in the database!")
-
-    # Проверяем сайт, только если он указан
-    if company_data.website is not None:
-        existing_company = db.query(Company).filter(
-    Company.website == str(company_data.website),
-    Company.user_id == current_user.id
-).first()
-
-        if existing_company:
-            raise HTTPException(status_code=409,detail="The company(Website) is already in the database!")
-
-    # Сохраняем новую компанию
     try:
         db.add(company)
         db.commit()
         db.refresh(company)
         return company
+
     except SQLAlchemyError:
         db.rollback()
-        raise
+        raise HTTPException(
+            status_code=500,
+            detail="Ошибка при сохранении компании",
+        )
 
 
 @router.get("/", response_model=list[CompanyResponse])
-def get_companies(country: str | None = None,db: Session = Depends(get_db),current_user: User = Depends(get_current_user)):
-    if country is None:
-        all_result_companies = db.query(Company).filter(Company.user_id == current_user.id).all()
-        return all_result_companies
-    else:
-        all_result_companies = db.query(Company).filter(Company.country.ilike(country),Company.user_id == current_user.id).all()
-        return all_result_companies
-    
-@router.put("/{company_id}", response_model=CompanyResponse)
-def update_company(company_id: int,company_data: CompanyUpdate,db: Session = Depends(get_db),current_user: User = Depends(get_current_user)): 
-    company = db.query(Company).filter(Company.id == company_id,Company.user_id == current_user.id).first()
+def get_companies(
+    country: str | None = None,
+    client_grade: str | None = Query(
+        default=None,
+        pattern=r"^[ABC]$",
+    ),
+    has_tenders: bool | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    query = db.query(Company).filter(
+        Company.user_id == current_user.id
+    )
+
+    if country:
+        query = query.filter(
+            Company.country.ilike(country)
+        )
+
+    if client_grade:
+        query = query.filter(
+            Company.client_grade == client_grade
+        )
+
+    if has_tenders is not None:
+        query = query.filter(
+            Company.has_tenders == has_tenders
+        )
+
+    return query.order_by(Company.created_at.desc()).all()
+
+
+@router.get("/{company_id}", response_model=CompanyResponse)
+def get_company(
+    company_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    company = db.query(Company).filter(
+        Company.id == company_id,
+        Company.user_id == current_user.id,
+    ).first()
+
     if company is None:
         raise HTTPException(
             status_code=404,
-            detail="Company not found"
+            detail="Компания не найдена",
+        )
+
+    return company
+
+
+@router.put("/{company_id}", response_model=CompanyResponse)
+def update_company(
+    company_id: int,
+    company_data: CompanyUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    company = db.query(Company).filter(
+        Company.id == company_id,
+        Company.user_id == current_user.id,
+    ).first()
+
+    if company is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Компания не найдена",
         )
 
     update_data = company_data.model_dump(exclude_unset=True)
 
-    if update_data.get("website") is not None:
-        website = str(update_data["website"])
+    if "website" in update_data and update_data["website"] is not None:
+        update_data["website"] = str(update_data["website"])
 
-        existing_company = db.query(Company).filter(Company.website == website,Company.id != company_id,Company.user_id == current_user.id).first()
-    
-        if existing_company:
-            raise HTTPException(
-                status_code=409,
-                detail="This website already belongs to another company"
-            )
+    new_name = update_data.get("name", company.name)
+    new_country = update_data.get("country", company.country)
+    new_website = update_data.get("website", company.website)
+
+    check_company_duplicate(
+        db=db,
+        user_id=current_user.id,
+        name=new_name,
+        country=new_country,
+        website=new_website,
+        exclude_id=company.id,
+    )
 
     for key, value in update_data.items():
-        if key == "website" and value is not None:
-            value = str(value)
-
         setattr(company, key, value)
 
+    try:
+        db.commit()
+        db.refresh(company)
+        return company
 
-    db.commit()
-    db.refresh(company)
+    except SQLAlchemyError:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Ошибка при обновлении компании",
+        )
 
-    return company
 
 @router.delete("/{company_id}")
-def delete_company(company_id: int,db: Session = Depends(get_db),current_user: User = Depends(get_current_user)):
-    company = db.query(Company).filter(Company.id == company_id,Company.user_id == current_user.id).first()
+def delete_company(
+    company_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    company = db.query(Company).filter(
+        Company.id == company_id,
+        Company.user_id == current_user.id,
+    ).first()
+
     if company is None:
-        raise HTTPException(status_code = 404,detail="Company not found")
+        raise HTTPException(
+            status_code=404,
+            detail="Компания не найдена",
+        )
 
-    db.delete(company)
-    db.commit()
+    try:
+        db.delete(company)
+        db.commit()
 
-    return {"message": "Company deleted successfully"}
+        return {
+            "message": "Компания успешно удалена"
+        }
+
+    except SQLAlchemyError:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Ошибка при удалении компании",
+        )
